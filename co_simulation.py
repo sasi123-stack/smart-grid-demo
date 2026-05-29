@@ -121,12 +121,12 @@ def run_co_simulation(samples=2000, inject_attacks=True):
                 attack_label = 1
                 fdi_bus = 4 # Bus 5
             
-            # Attack 2: Breaker Manipulation on Line 4-5 (Index 3)
+            # Attack 2: Breaker Manipulation on Line 4-5 (Index 1)
             # Occurs between sample 1000 and 1200
             elif 1000 <= t < 1200:
                 attack_type = "Breaker_Trip"
                 attack_label = 1
-                tripped_line = 3 # Trip branch between bus 4 and bus 5 (index 3)
+                tripped_line = 1 # Trip branch between bus 4 and bus 5 (index 1)
                 mpc['branch'][tripped_line, 10] = 0 # Open breaker physically
                 
             # Attack 3: Load Altering Attack at Bus 8 (Index 7)
@@ -139,8 +139,11 @@ def run_co_simulation(samples=2000, inject_attacks=True):
                 mpc['bus'][7, 3] *= 2.0
 
         # Solve power flow to compute physical states (V magnitude, V angle, P injection, Q injection)
-        ppopt = ppoption(VERBOSE=0, OUT_ALL=0)
-        results, success = runpf(mpc, ppopt)
+        try:
+            ppopt = ppoption(VERBOSE=0, OUT_ALL=0)
+            results, success = runpf(mpc, ppopt)
+        except Exception:
+            success = False
         
         if not success:
             # If power flow solver fails, use standard values or previous state with noise

@@ -96,7 +96,7 @@ class ForensicsLogger:
             req = (
                 TimestampRequestBuilder()
                 .hash_algorithm(rfc3161_client.HashAlgorithm.SHA256)
-                .data(log_hash)
+                .data(log_content)
                 .cert_request(cert_request=True)
                 .build()
             )

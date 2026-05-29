@@ -1,4 +1,3 @@
-
 streamlit
 pandas
 numpy
@@ -9,6 +8,6 @@ joblib
 pypower
 helics
 rfc3161-client
+torch
 torch-geometric
 cryptography
-

@@ -62,6 +62,11 @@ def train_pipeline(epochs=10, batch_size=32, lambda_phy=0.5):
     G = torch.tensor(engineer.Ybus.real.toarray(), dtype=torch.float)
     B = torch.tensor(engineer.Ybus.imag.toarray(), dtype=torch.float)
     
+    # Shuffle windows to distribute all attack types across splits
+    import random
+    random.seed(42)
+    random.shuffle(windows)
+    
     # Split into train/validation (80/20)
     split = int(len(windows) * 0.8)
     train_windows = windows[:split]

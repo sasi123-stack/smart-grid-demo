@@ -135,6 +135,8 @@ def compute_total_loss(logits, labels, state_pred, state_target, G, B, lambda_ph
     where L_data includes BCELoss and state reconstruction MSE,
     and L_phy enforces physical AC power flow constraints.
     """
+    # Ensure labels match logits shape
+    labels = labels.view_as(logits)
     # 1. Data Loss: Binary classification BCE + physical state reconstruction MSE
     bce_criterion = nn.BCEWithLogitsLoss()
     loss_class = bce_criterion(logits, labels)

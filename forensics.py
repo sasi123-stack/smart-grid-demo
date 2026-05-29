@@ -178,7 +178,7 @@ def verify_alert_anchor(log_file_path, tsr_file_path, logger_instance=None):
         # --- Online RFC 3161 TSR Verification ---
         
         # 1. Compare message imprint hash
-        imprint_hash = tsr.tst_info.message_imprint.hashed_message
+        imprint_hash = tsr.tst_info.message_imprint.message
         if imprint_hash != log_hash:
             return False, "Hash mismatch! The log file content has been altered or tampered with."
             

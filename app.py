@@ -295,21 +295,23 @@ with col_left:
     
     # Selection slider for step
     # Session State for Live Simulation Player
-    if "current_step" not in st.session_state:
-        st.session_state.current_step = len(df) // 2
+    if "current_step_val" not in st.session_state:
+        st.session_state.current_step_val = len(df) // 2
         
     # Bound current step in case dataset size changed
-    if st.session_state.current_step >= len(df):
-        st.session_state.current_step = len(df) - 1
-    if st.session_state.current_step < 0:
-        st.session_state.current_step = 0
+    if st.session_state.current_step_val >= len(df):
+        st.session_state.current_step_val = len(df) - 1
+    if st.session_state.current_step_val < 0:
+        st.session_state.current_step_val = 0
 
     # Selection slider for step connected to session state for live animation
     step = st.slider(
         "Select Time Step to View Topology", 
         0, len(df)-1, 
-        key="current_step"
+        value=st.session_state.current_step_val,
+        key="step_slider"
     )
+    st.session_state.current_step_val = step
     step_data = raw_data[step]
     
     # NetworkX plot
@@ -517,5 +519,5 @@ else:
 if play_sim:
     import time
     time.sleep(play_speed)
-    st.session_state.current_step = (st.session_state.current_step + 1) % len(df)
+    st.session_state.current_step_val = (st.session_state.current_step_val + 1) % len(df)
     st.rerun()

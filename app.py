@@ -159,17 +159,9 @@ if model_loaded is not True:
         with st.spinner("Generating co-simulation graphs and training model (10 epochs)..."):
             from train_stgnn import train_pipeline
             train_pipeline(epochs=10, batch_size=32, lambda_phy=lambda_phy)
+            st.cache_data.clear() # Clear all caches to load the new model and rerun with new weights
             st.rerun()
     st.stop()
-
-# ----------------- RUN CO-SIMULATION -----------------
-with st.spinner("Executing federated co-simulation time loop..."):
-    # Run the simulation based on slider size
-    raw_data = run_co_simulation(samples=simulation_samples, inject_attacks=inject_attacks)
-    df = pd.DataFrame(raw_data)
-
-# Create window sequences for GNN prediction
-windows = engineer.build_sliding_windows(raw_data, window_size=10)
 
 # Simple custom batch container to bypass PyG's heavy Batch.from_data_list overhead in loops
 class SimpleBatch:
@@ -178,61 +170,76 @@ class SimpleBatch:
         self.edge_index = edge_index
         self.batch = batch
 
-# Run Inference using PI-STGNN
-predictions = []
-anomaly_scores = []
-predicted_states = []
-
-with torch.no_grad():
-    # Process each sliding window sequence
-    for i in range(len(windows)):
-        window_seq, label = windows[i]
-        
-        # Batch of 1 sequence using ultra-fast SimpleBatch
-        batched_seq = []
-        for t in range(len(window_seq)):
-            g = window_seq[t]
-            batch_t = SimpleBatch(
-                x=g.x,
-                edge_index=g.edge_index,
-                batch=torch.zeros(g.x.size(0), dtype=torch.long, device=g.x.device)
-            )
-            batched_seq.append(batch_t)
+@st.cache_data
+def get_simulation_and_inference_results(samples, inject_attacks):
+    """Runs co-simulation and STGNN inference, caching the results to keep UI responsive."""
+    raw_data = run_co_simulation(samples=samples, inject_attacks=inject_attacks)
+    
+    # Create window sequences for GNN prediction
+    windows = engineer.build_sliding_windows(raw_data, window_size=10)
+    
+    predictions = []
+    anomaly_scores = []
+    predicted_states = []
+    
+    with torch.no_grad():
+        # Process each sliding window sequence
+        for i in range(len(windows)):
+            window_seq, label = windows[i]
             
-        logits, state_pred = model(batched_seq)
+            # Batch of 1 sequence using ultra-fast SimpleBatch
+            batched_seq = []
+            for t in range(len(window_seq)):
+                g = window_seq[t]
+                batch_t = SimpleBatch(
+                    x=g.x,
+                    edge_index=g.edge_index,
+                    batch=torch.zeros(g.x.size(0), dtype=torch.long, device=g.x.device)
+                )
+                batched_seq.append(batch_t)
+                
+            logits, state_pred = model(batched_seq)
+            
+            score = torch.sigmoid(logits).item()
+            pred = 1.0 if score > 0.5 else 0.0
+            
+            anomaly_scores.append(score)
+            predictions.append(pred)
+            
+            # Predicted physical state at the last step: shape [9, 4]
+            predicted_states.append(state_pred.numpy())
+            
+    # Pad predictions for the first window_size - 1 steps (fill with 0)
+    pad_len = 10 - 1
+    padded_predictions = [0.0] * pad_len + predictions
+    padded_scores = [0.0] * pad_len + anomaly_scores
+    
+    # Calculate Physics Residuals (reported vs calculations)
+    G = torch.tensor(engineer.Ybus.real.toarray(), dtype=torch.float)
+    B = torch.tensor(engineer.Ybus.imag.toarray(), dtype=torch.float)
+    
+    mismatches = []
+    for t in range(len(raw_data)):
+        V = torch.tensor([raw_data[t]["voltages"]], dtype=torch.float)
+        theta = torch.tensor([raw_data[t]["angles"]], dtype=torch.float)
+        P = torch.tensor([raw_data[t]["active_powers"]], dtype=torch.float)
+        Q = torch.tensor([raw_data[t]["reactive_powers"]], dtype=torch.float)
         
-        score = torch.sigmoid(logits).item()
-        pred = 1.0 if score > 0.5 else 0.0
+        loss_mismatch = ac_power_mismatch_loss(V, theta, P, Q, G, B)
+        mismatches.append(loss_mismatch.item())
         
-        anomaly_scores.append(score)
-        predictions.append(pred)
-        
-        # Predicted physical state at the last step: shape [9, 4]
-        predicted_states.append(state_pred.numpy())
+    return raw_data, padded_predictions, padded_scores, predicted_states, mismatches
 
-# Pad predictions for the first window_size - 1 steps (fill with 0)
+# ----------------- RUN CO-SIMULATION & INFERENCE -----------------
+with st.spinner("Executing federated co-simulation and running GNN threat analysis..."):
+    raw_data, padded_predictions, padded_scores, predicted_states, mismatches = get_simulation_and_inference_results(
+        simulation_samples, inject_attacks
+    )
+    df = pd.DataFrame(raw_data)
+
 pad_len = 10 - 1
-padded_predictions = [0.0] * pad_len + predictions
-padded_scores = [0.0] * pad_len + anomaly_scores
-
 df["predicted_attack"] = padded_predictions
 df["anomaly_score"] = padded_scores
-
-# Calculate Physics Residuals (reported vs calculations)
-# AC mismatch on reported telemetry:
-G = torch.tensor(engineer.Ybus.real.toarray(), dtype=torch.float)
-B = torch.tensor(engineer.Ybus.imag.toarray(), dtype=torch.float)
-
-mismatches = []
-for t in range(len(raw_data)):
-    V = torch.tensor([raw_data[t]["voltages"]], dtype=torch.float)
-    theta = torch.tensor([raw_data[t]["angles"]], dtype=torch.float)
-    P = torch.tensor([raw_data[t]["active_powers"]], dtype=torch.float)
-    Q = torch.tensor([raw_data[t]["reactive_powers"]], dtype=torch.float)
-    
-    loss_mismatch = ac_power_mismatch_loss(V, theta, P, Q, G, B)
-    mismatches.append(loss_mismatch.item())
-    
 df["physics_residual"] = mismatches
 
 # ----------------- DASHBOARD SECTIONS -----------------
@@ -294,15 +301,15 @@ with col_left:
     # Bound current step in case dataset size changed
     if st.session_state.current_step >= len(df):
         st.session_state.current_step = len(df) - 1
+    if st.session_state.current_step < 0:
+        st.session_state.current_step = 0
 
     # Selection slider for step connected to session state for live animation
     step = st.slider(
         "Select Time Step to View Topology", 
         0, len(df)-1, 
-        value=st.session_state.current_step,
-        key="step_slider_key"
+        key="current_step"
     )
-    st.session_state.current_step = step
     step_data = raw_data[step]
     
     # NetworkX plot

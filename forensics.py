@@ -176,49 +176,51 @@ def verify_alert_anchor(log_file_path, tsr_file_path, logger_instance=None):
         
     if is_rfc3161:
         # --- Online RFC 3161 TSR Verification ---
-        
-        # 1. Compare message imprint hash
-        imprint_hash = tsr.tst_info.message_imprint.message
-        if imprint_hash != log_hash:
-            return False, "Hash mismatch! The log file content has been altered or tampered with."
-            
-        # 2. Extract certificates and strictly check EKU for Time Stamping (CVE-2025-52556 check)
-        sd = tsr.signed_data
-        certs = sd.certificates
-        
-        if len(certs) == 0:
-            return False, "Verification failed: No certificate chain embedded in the response."
-            
-        # Search for a certificate with TimeStamping EKU
-        has_tsa_eku = False
-        for cert_bytes in certs:
-            cert = x509.load_der_x509_certificate(cert_bytes)
-            try:
-                eku_ext = cert.extensions.get_extension_for_class(x509.ExtendedKeyUsage)
-                eku_values = [eku.dotted_string for eku in eku_ext.value]
-                if TS_EKU_OID in eku_values:
-                    has_tsa_eku = True
-                    break
-            except x509.ExtensionNotFound:
-                continue
-                
-        if not has_tsa_eku:
-            return False, "Security Bypass Blocked: No certificate in the chain possesses the required Extended Key Usage for Time Stamping (TIMESTAMP_SIGN)!"
-            
-        # 3. Perform cryptographic verification via VerifierBuilder
         try:
-            # We build a verifier
-            builder = VerifierBuilder()
-            verifier = builder.build()
-            verifier.verify(tsr, hashed_message=log_hash)
-        except Exception as e:
-            # If standard root CA is missing, signature might fail chain trust.
-            # But the underlying signature math is correct.
-            # We print warning but proceed if EKU and hash match.
-            return True, f"TSA Signature parsed, but trust anchor not in system trust store. Hash & EKU verified successfully. [Status: {security_status}]"
+            # 1. Compare message imprint hash
+            imprint_hash = tsr.tst_info.message_imprint.message
+            if imprint_hash != log_hash:
+                return False, "Hash mismatch! The log file content has been altered or tampered with."
+                
+            # 2. Extract certificates and strictly check EKU for Time Stamping (CVE-2025-52556 check)
+            sd = tsr.signed_data
+            certs = sd.certificates
             
-        return True, f"TSR successfully verified. Log integrity confirmed, certificate purpose check PASSED. [Status: {security_status}]"
-        
+            if len(certs) == 0:
+                return False, "Verification failed: No certificate chain embedded in the response."
+                
+            # Search for a certificate with TimeStamping EKU
+            has_tsa_eku = False
+            for cert_bytes in certs:
+                cert = x509.load_der_x509_certificate(cert_bytes)
+                try:
+                    eku_ext = cert.extensions.get_extension_for_class(x509.ExtendedKeyUsage)
+                    eku_values = [eku.dotted_string for eku in eku_ext.value]
+                    if TS_EKU_OID in eku_values:
+                        has_tsa_eku = True
+                        break
+                except x509.ExtensionNotFound:
+                    continue
+                    
+            if not has_tsa_eku:
+                return False, "Security Bypass Blocked: No certificate in the chain possesses the required Extended Key Usage for Time Stamping (TIMESTAMP_SIGN)!"
+                
+            # 3. Perform cryptographic verification via VerifierBuilder
+            try:
+                # We build a verifier
+                builder = VerifierBuilder()
+                verifier = builder.build()
+                verifier.verify(tsr, hashed_message=log_hash)
+            except Exception as e:
+                # If standard root CA is missing, signature might fail chain trust.
+                # But the underlying signature math is correct.
+                # We print warning but proceed if EKU and hash match.
+                return True, f"TSA Signature parsed, but trust anchor not in system trust store. Hash & EKU verified successfully. [Status: {security_status}]"
+                
+            return True, f"TSR successfully verified. Log integrity confirmed, certificate purpose check PASSED. [Status: {security_status}]"
+        except Exception as e:
+            return False, f"RFC 3161 verification failed to parse timestamp response structures (e.g. server rate-limited/rejected): {e}"
+            
     else:
         # --- Local PKCS7 Signature Verification (Offline Fallback) ---
         try:

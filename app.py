@@ -68,10 +68,10 @@ st.markdown("""
         font-weight: bold;
     }
 </style>
-""", unsafe_style = True)
+""", unsafe_allow_html=True)
 
-st.markdown("<div class='main-title'>Autonomous Predictive Threat Intelligence (APTI)</div>", unsafe_style=True)
-st.markdown("<div class='subtitle'>Physics-Informed Spatio-Temporal GNN Cyber-Physical Smart Grid Anomaly Detection System</div>", unsafe_style=True)
+st.markdown("<div class='main-title'>Autonomous Predictive Threat Intelligence (APTI)</div>", unsafe_allow_html=True)
+st.markdown("<div class='subtitle'>Physics-Informed Spatio-Temporal GNN Cyber-Physical Smart Grid Anomaly Detection System</div>", unsafe_allow_html=True)
 
 # ----------------- SIDEBAR CONTROLS -----------------
 st.sidebar.header("🛡️ Simulation Settings")
@@ -205,7 +205,7 @@ with col1:
         f"<div class='metric-value'>{len(df)}</div>"
         f"<div class='metric-label'>Telemetry Samples</div>"
         f"</div>",
-        unsafe_style=True
+        unsafe_allow_html=True
     )
 with col2:
     actual_attacks = int(df["attack"].sum())
@@ -214,7 +214,7 @@ with col2:
         f"<div class='metric-value' style='color:#E74C3C;'>{actual_attacks}</div>"
         f"<div class='metric-label'>Actual Attack Steps</div>"
         f"</div>",
-        unsafe_style=True
+        unsafe_allow_html=True
     )
 with col3:
     detected_attacks = int(df["predicted_attack"].sum())
@@ -223,7 +223,7 @@ with col3:
         f"<div class='metric-value' style='color:#2ECC71;'>{detected_attacks}</div>"
         f"<div class='metric-label'>GNN Detected Attacks</div>"
         f"</div>",
-        unsafe_style=True
+        unsafe_allow_html=True
     )
 with col4:
     # Compute accuracy
@@ -234,10 +234,10 @@ with col4:
         f"<div class='metric-value'>{accuracy:.2%}</div>"
         f"<div class='metric-label'>Model Detection Accuracy</div>"
         f"</div>",
-        unsafe_style=True
+        unsafe_allow_html=True
     )
 
-st.markdown("<br>", unsafe_style=True)
+st.markdown("<br>", unsafe_allow_html=True)
 
 # Main Grid layout: 2 columns
 col_left, col_right = st.columns([2, 3])

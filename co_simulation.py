@@ -35,7 +35,7 @@ def helicsCoreSendTimeRequest(fed, requested_time):
             pass
     return requested_time
 
-def run_co_simulation(samples=2000, inject_attacks=True):
+def run_co_simulation(samples=2000, inject_attacks=True, use_helics=False):
     """
     Orchestrates the co-simulation of the 9-bus grid and communication networks.
     Uses PYPOWER to compute physically consistent grid states, then simulates
@@ -52,7 +52,7 @@ def run_co_simulation(samples=2000, inject_attacks=True):
     fed_net = None
     broker = None
     
-    if HAS_HELICS:
+    if HAS_HELICS and use_helics:
         try:
             # Start a local broker
             broker = h.helicsCreateBroker("zmq", "", "-f 2 --name=APTI_Broker")
@@ -207,8 +207,9 @@ def run_co_simulation(samples=2000, inject_attacks=True):
         # Synchronize times with HELICS if initialized
         if helics_initialized:
             try:
-                # Advancing time steps
+                # Advancing time steps for both federates to prevent broker deadlock/timeouts
                 current_time = helicsCoreSendTimeRequest(fed_grid, t)
+                current_time_net = helicsCoreSendTimeRequest(fed_net, t)
                 # Exchange telemetry strings
                 h.helicsPublicationPublishString(pub_v, json.dumps(list(v_mag_telemetry)))
                 h.helicsPublicationPublishString(pub_p, json.dumps(list(p_inj_telemetry)))

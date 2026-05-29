@@ -120,7 +120,7 @@ def train_pipeline(epochs=10, batch_size=32, lambda_phy=0.5):
                 val_loss += loss.item()
                 
                 preds = (torch.sigmoid(logits) > 0.5).float()
-                correct_preds += (preds == labels).sum().item()
+                correct_preds += (preds == labels.view_as(preds)).sum().item()
                 total_preds += labels.size(0)
                 
         num_train = len(train_batches)

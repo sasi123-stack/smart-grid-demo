@@ -46,7 +46,7 @@ def get_batches(windows_list, batch_size=32):
 
 def train_pipeline(epochs=10, batch_size=32, lambda_phy=0.5):
     print("=" * 60)
-    print("⚡ APTI Spatio-Temporal GNN Training Pipeline ⚡")
+    print("=== APTI Spatio-Temporal GNN Training Pipeline ===")
     print("=" * 60)
     
     # 1. Generate co-simulation data (1200 samples)

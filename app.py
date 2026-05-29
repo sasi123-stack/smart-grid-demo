@@ -141,6 +141,13 @@ with st.spinner("Executing federated co-simulation time loop..."):
 # Create window sequences for GNN prediction
 windows = engineer.build_sliding_windows(raw_data, window_size=10)
 
+# Simple custom batch container to bypass PyG's heavy Batch.from_data_list overhead in loops
+class SimpleBatch:
+    def __init__(self, x, edge_index, batch):
+        self.x = x
+        self.edge_index = edge_index
+        self.batch = batch
+
 # Run Inference using PI-STGNN
 predictions = []
 anomaly_scores = []
@@ -151,12 +158,16 @@ with torch.no_grad():
     for i in range(len(windows)):
         window_seq, label = windows[i]
         
-        # Batch of 1 sequence
-        from torch_geometric.data import Batch
+        # Batch of 1 sequence using ultra-fast SimpleBatch
         batched_seq = []
         for t in range(len(window_seq)):
-            # Convert single Data to Batch
-            batched_seq.append(Batch.from_data_list([window_seq[t]]))
+            g = window_seq[t]
+            batch_t = SimpleBatch(
+                x=g.x,
+                edge_index=g.edge_index,
+                batch=torch.zeros(g.x.size(0), dtype=torch.long, device=g.x.device)
+            )
+            batched_seq.append(batch_t)
             
         logits, state_pred = model(batched_seq)
         

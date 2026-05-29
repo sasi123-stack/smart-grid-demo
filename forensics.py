@@ -31,9 +31,9 @@ class ForensicsLogger:
         if not os.path.exists(self.local_cert_path) or not os.path.exists(self.local_key_path):
             private_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
             subject = issuer = x509.Name([
-                x509.NameAttribute(x509.NameAttributeOID.COUNTRY_NAME, "US"),
-                x509.NameAttribute(x509.NameAttributeOID.ORGANIZATION_NAME, "APTI Smart Grid Defense"),
-                x509.NameAttribute(x509.NameAttributeOID.COMMON_NAME, "APTI Local TSA Anchor"),
+                x509.NameAttribute(x509.NameOID.COUNTRY_NAME, "US"),
+                x509.NameAttribute(x509.NameOID.ORGANIZATION_NAME, "APTI Smart Grid Defense"),
+                x509.NameAttribute(x509.NameOID.COMMON_NAME, "APTI Local TSA Anchor"),
             ])
             cert = (
                 x509.CertificateBuilder()

@@ -139,9 +139,8 @@ def run_co_simulation(samples=2000, inject_attacks=True):
                 mpc['bus'][7, 3] *= 2.0
 
         # Solve power flow to compute physical states (V magnitude, V angle, P injection, Q injection)
-        mpc_int = ext2int(mpc)
         ppopt = ppoption(VERBOSE=0, OUT_ALL=0)
-        results, success = runpf(mpc_int, ppopt)
+        results, success = runpf(mpc, ppopt)
         
         if not success:
             # If power flow solver fails, use standard values or previous state with noise

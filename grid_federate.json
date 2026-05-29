@@ -1,0 +1,40 @@
+{
+  "name": "GridFederate",
+  "coreType": "zmq",
+  "period": 1.0,
+  "strict_input_type_checking": true,
+  "publications": [
+    {
+      "key": "GridFederate/voltage_magnitudes",
+      "type": "string",
+      "global": true
+    },
+    {
+      "key": "GridFederate/voltage_angles",
+      "type": "string",
+      "global": true
+    },
+    {
+      "key": "GridFederate/active_powers",
+      "type": "string",
+      "global": true
+    },
+    {
+      "key": "GridFederate/reactive_powers",
+      "type": "string",
+      "global": true
+    },
+    {
+      "key": "GridFederate/breaker_status",
+      "type": "string",
+      "global": true
+    }
+  ],
+  "subscriptions": [
+    {
+      "key": "NetworkFederate/control_commands",
+      "type": "string",
+      "global": true
+    }
+  ]
+}

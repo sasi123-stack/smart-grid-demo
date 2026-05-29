@@ -1,7 +1,5 @@
 __pycache__/
 *.pyc
 forensics_logs/
-*.pth
-*.pkl
 simulation_data.json
 dataset.csv

@@ -25,6 +25,20 @@ st.set_page_config(
 # Custom Premium CSS Injection (Glassmorphism, Dark Accents, Clean layout)
 st.markdown("""
 <style>
+    @keyframes fadeIn {
+        from { opacity: 0; transform: translateY(15px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes titleGlow {
+        0% { text-shadow: 0 0 10px rgba(0, 198, 255, 0.1); }
+        50% { text-shadow: 0 0 20px rgba(0, 198, 255, 0.4), 0 0 30px rgba(0, 114, 255, 0.2); }
+        100% { text-shadow: 0 0 10px rgba(0, 198, 255, 0.1); }
+    }
+    @keyframes pulseRedBorder {
+        0% { border-color: rgba(231, 76, 60, 0.4); box-shadow: 0 0 0 0 rgba(231, 76, 60, 0.2); }
+        50% { border-color: rgba(231, 76, 60, 1.0); box-shadow: 0 0 12px 4px rgba(231, 76, 60, 0.3); }
+        100% { border-color: rgba(231, 76, 60, 0.4); box-shadow: 0 0 0 0 rgba(231, 76, 60, 0); }
+    }
     .main-title {
         font-size: 38px;
         font-weight: 800;
@@ -33,12 +47,14 @@ st.markdown("""
         -webkit-text-fill-color: transparent;
         margin-bottom: 20px;
         text-align: center;
+        animation: titleGlow 4s infinite ease-in-out;
     }
     .subtitle {
         font-size: 16px;
         color: #7F8C8D;
         text-align: center;
         margin-bottom: 40px;
+        animation: fadeIn 1s ease-out;
     }
     .metric-card {
         background: rgba(255, 255, 255, 0.05);
@@ -47,6 +63,13 @@ st.markdown("""
         border: 1px solid rgba(255, 255, 255, 0.1);
         text-align: center;
         box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        animation: fadeIn 0.8s ease-out;
+        transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+    }
+    .metric-card:hover {
+        transform: translateY(-4px) scale(1.02);
+        border-color: rgba(0, 198, 255, 0.4);
+        box-shadow: 0 8px 16px rgba(0, 198, 255, 0.15);
     }
     .metric-value {
         font-size: 28px;
@@ -66,6 +89,7 @@ st.markdown("""
     .status-alert {
         color: #E74C3C;
         font-weight: bold;
+        animation: pulseRedBorder 2s infinite ease-in-out;
     }
 </style>
 """, unsafe_allow_html=True)
@@ -78,6 +102,12 @@ st.sidebar.header("🛡️ Simulation Settings")
 
 simulation_samples = st.sidebar.slider("Time Steps to Generate", 200, 1500, 600, step=100)
 lambda_phy = st.sidebar.slider("Physics Loss Weight (λ_phy)", 0.0, 1.0, 0.5, step=0.1)
+
+# Animation Player controls
+st.sidebar.markdown("---")
+st.sidebar.subheader("🎥 Live Simulation Player")
+play_sim = st.sidebar.toggle("Auto-Play Telemetry Stream", value=False)
+play_speed = st.sidebar.slider("Stream Speed (sec/step)", 0.1, 1.5, 0.4, step=0.1)
 
 st.sidebar.markdown("---")
 st.sidebar.subheader("📡 Live Attack Injection")
@@ -257,7 +287,22 @@ with col_left:
     st.subheader("⚡ 9-Bus Electrical Topology Map")
     
     # Selection slider for step
-    step = st.slider("Select Time Step to View Topology", 0, len(df)-1, len(df)//2)
+    # Session State for Live Simulation Player
+    if "current_step" not in st.session_state:
+        st.session_state.current_step = len(df) // 2
+        
+    # Bound current step in case dataset size changed
+    if st.session_state.current_step >= len(df):
+        st.session_state.current_step = len(df) - 1
+
+    # Selection slider for step connected to session state for live animation
+    step = st.slider(
+        "Select Time Step to View Topology", 
+        0, len(df)-1, 
+        value=st.session_state.current_step,
+        key="step_slider_key"
+    )
+    st.session_state.current_step = step
     step_data = raw_data[step]
     
     # NetworkX plot
@@ -460,3 +505,10 @@ if len(alerts_df) > 0:
                 st.success("Verification passed (this shouldn't happen!).")
 else:
     st.info("No anomalies detected in this simulation run. Try enabling attack injections on the sidebar.")
+
+# If Auto-Play is active, sleep and advance the step, then rerun
+if play_sim:
+    import time
+    time.sleep(play_speed)
+    st.session_state.current_step = (st.session_state.current_step + 1) % len(df)
+    st.rerun()
